@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation Blueprint: SavedGem
+    function isValidSavedGem(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidStr(data.title, 1, 140)
+        && data.category in ['cafe', 'hotel', 'attraction', 'umkm', 'hidden_gem']
+        && isValidStr(data.area, 1, 80)
+        && isValidStr(data.note, 0, 500)
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && (!('placeId' in data) || isValidStr(data.placeId, 0, 200))
+        && data.isHiddenGem is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Review (Zero PII — only public authorName)
+    function isValidReview(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidStr(data.authorName, 1, 60)
+        && isValidStr(data.placeId, 1, 200)
+        && isValidStr(data.placeName, 1, 140)
+        && data.category in ['cafe', 'hotel', 'attraction', 'umkm']
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && isValidStr(data.comment, 3, 800)
+        && data.visibility == 'public'
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Itinerary
+    function isValidItinerary(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidStr(data.title, 1, 140)
+        && data.days is number && data.days >= 1 && data.days <= 14
+        && data.budgetTier in ['backpacker', 'comfort', 'boutique']
+        && data.language in ['en', 'id', 'ja', 'zh']
+        && isValidStr(data.summary, 1, 1200)
+        && isValidStr(data.estimatedBudgetIdr, 1, 80)
+        && isValidStr(data.stopsSummary, 1, 4000)
+        && data.stopCount is number && data.stopCount >= 1 && data.stopCount <= 30
+        && data.createdAt is timestamp;
+    }
+
+    // Saved Gems & Custom Dropped Pins (Strictly owner-isolated)
+    match /savedGems/{gemId} {
+      allow get: if isSignedIn() && isValidId(gemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(gemId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'category', 'area', 'note', 'lat', 'lng', 'isHiddenGem', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'category', 'area', 'note', 'lat', 'lng', 'placeId', 'isHiddenGem', 'createdAt', 'updatedAt'])
+        && isValidSavedGem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(gemId)
+        && isValidSavedGem(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'area', 'note', 'isHiddenGem', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(gemId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Public Non-PII Community Reviews
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && existing().visibility == 'public';
+      allow list: if resource.data.visibility == 'public';
+
+      allow create: if isVerified()
+        && isValidId(reviewId)
+        && incoming().keys().hasAll(['ownerId', 'authorName', 'placeId', 'placeName', 'category', 'rating', 'comment', 'visibility', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'authorName', 'placeId', 'placeName', 'category', 'rating', 'comment', 'visibility', 'createdAt'])
+        && isValidReview(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified() && isValidId(reviewId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Private Saved Itineraries (Strictly owner-isolated)
+    match /itineraries/{itineraryId} {
+      allow get: if isSignedIn() && isValidId(itineraryId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(itineraryId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'days', 'budgetTier', 'language', 'summary', 'estimatedBudgetIdr', 'stopsSummary', 'stopCount', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'days', 'budgetTier', 'language', 'summary', 'estimatedBudgetIdr', 'stopsSummary', 'stopCount', 'createdAt'])
+        && isValidItinerary(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified() && isValidId(itineraryId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

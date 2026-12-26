@@ -1,0 +1,6 @@
+{
+  "name": "Malang Atlas",
+  "description": "Local business directory, live navigation map, hidden-gem pinboard, offline tourist guide, and personalized itinerary planner for Malang City, Batu, and East Java highlands.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

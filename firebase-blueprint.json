@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "SavedGem": {
+      "title": "SavedGem",
+      "description": "A user-saved favorite place or custom dropped hidden-gem pin in Malang Raya.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display name of the saved spot or custom dropped pin.",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "description": "Business or pin category.",
+          "enum": ["cafe", "hotel", "attraction", "umkm", "hidden_gem"]
+        },
+        "area": {
+          "type": "string",
+          "description": "District or city area in Malang Raya.",
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "description": "Personal tip or offline note for this spot.",
+          "maxLength": 500
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude coordinate (-9.0 to -7.0 for Malang Raya)."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude coordinate (111.5 to 113.5 for Malang Raya)."
+        },
+        "placeId": {
+          "type": "string",
+          "description": "Optional Google Maps Place ID reference.",
+          "maxLength": 200
+        },
+        "isHiddenGem": {
+          "type": "boolean",
+          "description": "Whether the user marked this pin as a personal hidden gem."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "category", "area", "note", "lat", "lng", "isHiddenGem", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "A public community review submitted by a verified visitor for a Malang place.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reviewer.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display name (no email or phone PII).",
+          "maxLength": 60
+        },
+        "placeId": {
+          "type": "string",
+          "description": "Google Maps Place ID reference.",
+          "maxLength": 200
+        },
+        "placeName": {
+          "type": "string",
+          "description": "Name of the reviewed place.",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["cafe", "hotel", "attraction", "umkm"]
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Visitor review body.",
+          "maxLength": 800
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "authorName", "placeId", "placeName", "category", "rating", "comment", "visibility", "createdAt"]
+    },
+    "Itinerary": {
+      "title": "Itinerary",
+      "description": "A saved personalized Malang Raya trip itinerary created by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "days": {
+          "type": "number"
+        },
+        "budgetTier": {
+          "type": "string",
+          "enum": ["backpacker", "comfort", "boutique"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "id", "ja", "zh"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "estimatedBudgetIdr": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "stopsSummary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "stopCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "days", "budgetTier", "language", "summary", "estimatedBudgetIdr", "stopsSummary", "stopCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/savedGems/{gemId}": {
+      "schema": { "$ref": "#/entities/SavedGem" },
+      "description": "Private user-saved hidden gems, bookmarks, and custom dropped map pins."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Public non-PII community visitor reviews indexed by placeId."
+    },
+    "/itineraries/{itineraryId}": {
+      "schema": { "$ref": "#/entities/Itinerary" },
+      "description": "Private user-saved personalized Malang itineraries."
+    }
+  }
+}
